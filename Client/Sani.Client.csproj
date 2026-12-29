@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>Sani.Client</AssemblyName>
+    <RootNamespace>Sani.Client</RootNamespace>
+  </PropertyGroup>
+
+  <Import Project="..\Client.props" />
+
+  <ItemGroup Condition="Exists('$(Il2CppAnalyzers)')">
+    <Analyzer Include="$(Il2CppAnalyzers)\*.dll" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\assets\sounds\*.wav" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
