@@ -87,13 +87,19 @@ public record ItemSettings
     public int TraderLoyaltyLevel { get; init; } = 3;
     public int MortarPriceRoubles { get; init; } = 420000;
     public int RoundPriceRoubles { get; init; } = 38000;
-    public double MortarWeight { get; init; } = 28;
-    public double RoundWeight { get; init; } = 3;
+    public double MortarWeight { get; init; } = 18;
+    public double RoundWeight { get; init; } = 5;
 
     /// <summary>Weight of an empty crate.</summary>
     public double CrateWeight { get; init; } = 2;
 
-    /// <summary>What an empty crate is worth to traders.</summary>
+    /// <summary>How much lighter rounds are while they are in a crate, in percent.</summary>
+    public double CrateWeightReduction { get; init; } = 50;
+
+    /// <summary>Buy full crates and sell empty ones on the flea market.</summary>
+    public bool CrateOnFleaMarket { get; init; } = true;
+
+    /// <summary>What an empty crate is worth to traders and on the flea market.</summary>
     public int CratePriceRoubles { get; init; } = 15000;
 
     /// <summary>Chance that there is a crate, in percent, for each of the places in crates.json.</summary>

@@ -7,6 +7,7 @@ using EFT.CameraControl;
 using EFT.Communications;
 using EFT.InputSystem;
 using EFT.InventoryLogic;
+using EFT.Settings;
 using Koenigz.PerfectCulling;
 using Koenigz.PerfectCulling.EFT;
 using SPTushonka.Reflection.Il2Cpp;
@@ -29,9 +30,6 @@ namespace Sani.Client
         // How far the mouse turns the mortar, next to how far it would turn you.
         private const float MouseShare = 0.2f;
 
-        // Held longer than this, the button for aiming closes the view again when you let go.
-        private const float HoldSeconds = 0.3f;
-
         // Beside the breech, in the mortar's own axes.
         private static readonly Vector3 Spot = new(-0.45f, 0f, -0.8f);
 
@@ -44,7 +42,7 @@ namespace Sani.Client
         private static float _waitingUntil;
         private static bool _fireWhenLaid;
         private static bool _isFireHeld;
-        private static float _aimPressedAt;
+        private static bool _isAimHeld;
         private static float _nextCount;
         private static float _nextSend;
         private static Vector2 _sentPose;
@@ -140,10 +138,10 @@ namespace Sani.Client
                     NotificationManager.DisplayWarningNotification("This server has turned off aiming from above");
                     return true;
                 case ECommand.ToggleAlternativeShooting or ECommand.PressAlternativeShooting:
-                    _aimPressedAt = command == ECommand.PressAlternativeShooting ? Time.time : float.PositiveInfinity;
                     AimView.Toggle();
+                    _isAimHeld = AimView.IsActive && Plugin.HoldToAim.Value && IsAimKeyDown();
                     return true;
-                case ECommand.EndAlternativeShooting when AimView.IsActive && Time.time > _aimPressedAt + HoldSeconds:
+                case ECommand.EndAlternativeShooting when AimView.IsActive && Plugin.HoldToAim.Value:
                     AimView.Close();
                     return true;
                 case ECommand.BeginInteracting when IsLoading:
@@ -193,6 +191,12 @@ namespace Sani.Client
                 return;
             }
 
+            if (_isAimHeld && !IsAimKeyDown())
+            {
+                _isAimHeld = false;
+                AimView.Close();
+            }
+
             float yaw = Mortar.Yaw;
             if (Time.time >= _loadedAt)
             {
@@ -216,6 +220,41 @@ namespace Sani.Client
 
             SendPose();
             SaniHud.ShowOperator();
+        }
+
+        // The game only reports letting go of the key when its own aim setting is on hold.
+        private static bool IsAimKeyDown()
+        {
+            foreach (KeyGroup group in Singleton<SettingsManager>.Instance.Control.Settings.UserKeyBindings.Value)
+            {
+                if (group.keyName != EGameKey.Aim)
+                {
+                    continue;
+                }
+
+                foreach (InputSource source in group.variants)
+                {
+                    if (IsDown(source))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsDown(InputSource source)
+        {
+            foreach (KeyCode key in source.keyCode)
+            {
+                if (!Input.GetKey(key))
+                {
+                    return false;
+                }
+            }
+
+            return source.keyCode.Count > 0;
         }
 
         private static void Aim(Player player)

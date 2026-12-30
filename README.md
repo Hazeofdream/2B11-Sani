@@ -2,8 +2,8 @@
 
 Adds the **2B11 "Sani" 120 mm mortar** to Escape from Tarkov: carry it into a raid, set it up, get on it and shell a spot you pick on a view of the map from above.
 
-- The mortar is a 5x4 item that weighs 38 kg, and its rounds are 1x3 items of 5 kg. Prapor sells both (LL3), and they are on the flea market.
-- You carry it in your backpack, on your sling or on your back, and take it in your hands like a weapon. While you have it with you, weight slows your sprint as much as your walk, down to 40% of full speed at most.
+- The mortar is a 5x4 item that weighs 18 kg, and its rounds are 1x3 items of 5 kg. Prapor sells both (LL3), and they are on the flea market.
+- You carry it in your backpack, on your sling or on your back, and take it in your hands like a weapon. While you have it with you, weight slows your sprint as much as your walk, down to 70% of full speed at most.
 - You set it up much like a tripwire: a preview shows where it will stand, then your character puts the baseplate down, spreads the legs and pushes the barrel over onto them.
 - Once it stands, it blocks the way like any other solid object, and anyone can use it or pick it up again. While you are on it, you turn it and raise or lower the barrel by hand.
 - Aiming shows the map from above with a cursor, the blast radius, and where the barrel points right now.
@@ -43,7 +43,7 @@ With Fika, everyone in the raid needs the same version of both plugins: the host
 | A / D | Turn the mortar |
 | W / S | Raise / lower the barrel: higher lands closer, lower lands farther |
 | Mouse | Turn the mortar and raise / lower the barrel in small steps. The game's key for looking around still turns your head |
-| Right mouse | View from above, and back. If the game's aim key is set to hold, holding it closes the view again when you let go |
+| Right mouse | View from above, for as long as you hold it. Turn off **Aiming > Hold to aim** to press it once to open the view and again to close it |
 | Mouse, in that view | Move the cursor; the barrel follows it |
 | Mouse wheel, in that view | Zoom |
 | Left mouse | Load and fire a round, from a crate nearby or from your gear |
@@ -51,7 +51,7 @@ With Fika, everyone in the raid needs the same version of both plugins: the host
 
 The panel shows where the barrel points: `AZ` is the azimuth in degrees, `MIL` the angle of the barrel in NATO mils (6400 to a full circle, so 45° is 800), and `RANGE` how far a round flies.
 
-In the view from above, the ring is the blast radius. It is green when a round would land there, yellow while the barrel is still turning or you are reloading, and red when something is in the way of the barrel and the server has `Mortar.SafetyChecks` on. With that off, as it is by default, the round goes off against whatever is in the way: the ring shows where. The small dot is where the barrel points right now, and rounds in the air show up with the seconds until they land. This view leaves out fog and any goggles or visor you are wearing, and lights the ground a little at night.
+In the view from above, the ring is the blast radius. It is green when a round would land there, yellow while the barrel is still turning or you are reloading, and red when something is in the way of the barrel and the server has `Mortar.SafetyChecks` on. With that off, as it is by default, the round goes off against whatever is in the way: the ring shows where. The small dot is where the barrel points right now, and your rounds in the air show the seconds until they land, or just a cross there (see **Impact marker** below). This view leaves out fog and any goggles or visor you are wearing, and lights the ground a little at night.
 
 Walls, fences and other solid cover protect whoever is behind them from the blast, as with the game's grenades.
 
@@ -69,7 +69,9 @@ The marks show on the view from above too, and disappear while you aim a weapon.
 
 ### Ammo crates
 
-A crate is a 4x3 item that holds four rounds and weighs 8 kg empty, 28 kg full. Nobody sells it: look for it next to ammo boxes at checkpoints, camps and bases on Customs, Woods, Shoreline, Interchange, Reserve, Lighthouse, Streets of Tarkov, Ground Zero and Terminal. By default each of those places has one in 25% of raids.
+A crate is a 4x3 item that holds four rounds. It weighs 2 kg empty and 12 kg full, because rounds count for half their weight while they are in it (`Items.CrateWeightReduction`). Look for it next to ammo boxes at checkpoints, camps and bases on Customs, Woods, Shoreline, Interchange, Reserve, Lighthouse, Streets of Tarkov, Ground Zero and Terminal. By default each of those places has one in 25% of raids.
+
+The flea market also has crates, always full. You can sell yours there too, but only empty: the game does not let you list a container with something in it.
 
 1. Look at a crate and choose **Pick up**. You need room for it in your backpack. It stays in your hands, and you go straight on to picking a spot for it. **Search** opens it where it lies, as with any container. A crate that lies on its side is taken into your backpack without that.
 2. Put it down the same way as the mortar: hold **Fire** where the preview is green. It needs fairly level ground, at least 2 m between it and the mortar, but no open sky. **Deploy** in its menu takes a crate from your backpack back into your hands.
@@ -110,10 +112,12 @@ The server creates this file with the defaults below the first time it starts, s
 | `Items.TraderLoyaltyLevel` | 3 | Loyalty level needed |
 | `Items.MortarPriceRoubles` | 420000 | |
 | `Items.RoundPriceRoubles` | 38000 | |
-| `Items.MortarWeight` | 28 | Kilograms |
-| `Items.RoundWeight` | 3 | Kilograms |
+| `Items.MortarWeight` | 18 | Kilograms |
+| `Items.RoundWeight` | 5 | Kilograms, outside a crate |
 | `Items.CrateWeight` | 2 | Kilograms, without rounds |
-| `Items.CratePriceRoubles` | 15000 | What traders reckon an empty crate is worth |
+| `Items.CrateWeightReduction` | 50 | How much lighter rounds are while they are in a crate, in percent. 0: no difference, 100: they weigh nothing |
+| `Items.CrateOnFleaMarket` | true | Full crates can be bought on the flea market, and empty ones sold |
+| `Items.CratePriceRoubles` | 15000 | What an empty crate is worth to traders and on the flea market. The rounds in a full one are added to that |
 | `Items.CrateSpawnChance` | 25 | Chance in percent that there is a crate, for each place in `crates.json`; 0 for none |
 
 ## Client settings (F12)
@@ -121,12 +125,14 @@ The server creates this file with the defaults below the first time it starts, s
 - **Aiming > Sensitivity**: speed of the cursor on the view from above.
 - **Aiming > Mouse speed on the mortar**: how fast the mouse turns the mortar and raises the barrel, on top of your own mouse sensitivity. 0 turns it off: the mouse only looks around then.
 - **Aiming > Invert pitch**: moving the mouse up lowers the barrel, or moves the cursor down on the view from above, and the other way round. Off by default. The game's own invert setting does not change either.
+- **Aiming > Hold to aim**: keeps the view from above open while you hold the aim key. On by default. Off: one press opens it and the next closes it. The game's own aim setting does not matter.
 - **Aiming > Turn with mortar**: that view turns along with the mortar. On by default. Off: its top stays where the mortar pointed when you opened it.
 - **Aiming > North up**: keeps north at the top of that view, whatever the setting above says. Off by default.
 - **Placing > Hold to set up**: hold fire while your character sets something up; letting go stops it. On by default. Off: press fire once.
-- **Firing > Queue shots**: if you are holding fire when the reload is over, the next round goes off. Letting go before that fires nothing. Off by default: every round takes a new press.
+- **Firing > Queue shots**: if you are holding fire when the reload is over, the next round goes off. Letting go before that fires nothing. On by default. Off: every round takes a new press.
 - **Interface > Control hints**: shows the keys you can use while you carry or set something up, or man a mortar, and the line about the spot under the preview. On by default. With it off, the preview still turns red where something cannot stand, and pressing **Fire** there tells you why.
-- **Interface > Set-up and pick-up timer**: the message with the seconds left while you set something up or pick it up. On by default.
+- **Interface > Set-up and pick-up timer**: the message with the seconds left while you set something up or pick it up. Off by default.
+- **Interface > Impact marker**: what the view from above shows where your rounds in the air will land. `Timer`, the default, shows the seconds left, `Icon` a simple cross, `Off` nothing.
 - **Mortar ping > Show**: shows marked targets. On by default. Off: you can still mark targets for others.
 - **Mortar ping > Scale**: size of the marker and its text.
 - **Mortar ping > Color**: color of every marker you see, and its text. White, the default, leaves each marker the Fika ping color of whoever made it.

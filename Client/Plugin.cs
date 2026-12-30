@@ -15,7 +15,7 @@ using UnityEngine;
 
 namespace Sani.Client
 {
-    [BepInPlugin("com.hazeofdream.sani", "2B11 Sani", "1.0.0")]
+    [BepInPlugin("com.hazeofdream.sani", "2B11 Sani", "1.0.1")]
     [BepInDependency(FikaHeadless, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BasePlugin
     {
@@ -26,12 +26,14 @@ namespace Sani.Client
         internal static ConfigEntry<float> Sensitivity;
         internal static ConfigEntry<float> MouseSpeed;
         internal static ConfigEntry<bool> InvertPitch;
+        internal static ConfigEntry<bool> HoldToAim;
         internal static ConfigEntry<bool> TurnView;
         internal static ConfigEntry<bool> NorthUp;
         internal static ConfigEntry<bool> HoldToSetUp;
         internal static ConfigEntry<bool> QueueShots;
         internal static ConfigEntry<bool> ControlHints;
         internal static ConfigEntry<bool> WorkTimer;
+        internal static ConfigEntry<ImpactMark> ImpactMark;
         internal static ConfigEntry<bool> ShowMarks;
         internal static ConfigEntry<float> MarkScale;
         internal static ConfigEntry<Color> MarkColor;
@@ -52,6 +54,8 @@ namespace Sani.Client
                     "0: the mouse only looks around.", new AcceptableValueRange<float>(0f, 5f)));
             InvertPitch = Config.Bind("Aiming", "Invert pitch", false,
                 "Moving the mouse up lowers the barrel, or moves the cursor down on the view from above, and the other way round.");
+            HoldToAim = Config.Bind("Aiming", "Hold to aim", true,
+                "The view from above stays open while you hold the aim key. Off: press it to open the view, and again to close it.");
             TurnView = Config.Bind("Aiming", "Turn with mortar", true,
                 "The view from above turns along with the mortar. Off: its top stays where the mortar pointed when you opened it.");
             NorthUp = Config.Bind("Aiming", "North up", false,
@@ -64,6 +68,8 @@ namespace Sani.Client
                 "Shows the keys you can use while you carry or set something up, or man a mortar, and what the preview says about a spot.");
             WorkTimer = Config.Bind("Interface", "Set-up and pick-up timer", false,
                 "Shows the message with the seconds left while you set something up or pick it up.");
+            ImpactMark = Config.Bind("Interface", "Impact marker", Client.ImpactMark.Timer,
+                "What the view from above shows where your rounds in the air will land. Timer: the seconds left. Icon: a cross. Off: nothing.");
             ShowMarks = Config.Bind("Mortar ping", "Show", true,
                 "Shows the targets marked with a rangefinder. Off: you can still mark targets for others.");
             MarkScale = Config.Bind("Mortar ping", "Scale", 1f,
@@ -82,6 +88,7 @@ namespace Sani.Client
             Enable(new SetupItemPatch());
             Enable(new LootPatch());
             Enable(new DestroyLootPatch());
+            Enable(new CrateWeightPatch());
             if (!IsHeadless)
             {
                 Enable(new ItemMenuPatch());
@@ -186,6 +193,7 @@ namespace Sani.Client
     {
         public MortarSettings Mortar { get; set; } = new();
         public ExplosionSettings Explosion { get; set; } = new();
+        public ItemSettings Items { get; set; } = new();
 
         public static SaniSettings Current { get; private set; } = new();
 
@@ -232,6 +240,11 @@ namespace Sani.Client
         public int Fragments { get; set; } = 45;
         public string FragmentId { get; set; } = "66ec2aa6daf127599c0c31f1";
         public float ContusionRadius { get; set; } = 28f;
+    }
+
+    internal sealed class ItemSettings
+    {
+        public float CrateWeightReduction { get; set; } = 50f;
     }
 
     internal static class GameExtensions

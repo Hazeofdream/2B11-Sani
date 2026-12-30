@@ -21,7 +21,7 @@ public record ModMetadata : IModMetadata
     public string Name { get; init; } = "2B11 Sani";
     public string Author { get; init; } = "Haze_of_dream";
     public List<string>? Contributors { get; init; }
-    public SemanticVersioning.Version Version { get; init; } = new("1.0.0");
+    public SemanticVersioning.Version Version { get; init; } = new("1.0.1");
     public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
     public List<string>? Incompatibilities { get; init; }
     public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
@@ -94,10 +94,10 @@ public class SaniMod(
         return Task.CompletedTask;
     }
 
-    // Neither sold nor on the flea market, where it would come empty.
     private void AddCrate(ItemSettings settings)
     {
-        Create(new NewItemFromCloneDetails
+        var price = Math.Max(1, settings.CratePriceRoubles);
+        var isCreated = Create(new NewItemFromCloneDetails
         {
             ItemTplToClone = AmmoCase,
             ParentId = SimpleContainer,
@@ -113,7 +113,7 @@ public class SaniMod(
                 BackgroundColor = "blue",
                 ExaminedByDefault = true,
                 DiscardLimit = -1,
-                CanSellOnRagfair = false,
+                CanSellOnRagfair = settings.CrateOnFleaMarket,
                 Grids =
                 [
                     new Grid
@@ -146,10 +146,16 @@ public class SaniMod(
                 }
             },
             HandbookParentId = ContainerHandbook,
-            HandbookPriceRoubles = Math.Max(1, settings.CratePriceRoubles),
+            HandbookPriceRoubles = price,
             AddToHandbook = true,
-            AddToFleaPriceDb = false,
+            AddToFleaPriceDb = settings.CrateOnFleaMarket,
+            FleaPriceRoubles = price,
         });
+
+        if (isCreated && settings.CrateOnFleaMarket)
+        {
+            new FullCratePatch().Enable();
+        }
     }
 
     private void AllowInWeaponSlots()
@@ -228,7 +234,11 @@ public class SaniMod(
                 Fragments = Math.Clamp(explosion.Fragments, 0, 300),
                 ContusionRadius = Math.Clamp(explosion.ContusionRadius, 0, 200),
             },
-            Items = config.Items with { CrateSpawnChance = Math.Clamp(config.Items.CrateSpawnChance, 0, 100) },
+            Items = config.Items with
+            {
+                CrateWeightReduction = Math.Clamp(config.Items.CrateWeightReduction, 0, 100),
+                CrateSpawnChance = Math.Clamp(config.Items.CrateSpawnChance, 0, 100),
+            },
         };
     }
 
@@ -265,8 +275,6 @@ public class SaniMod(
 
         if (isCreated)
         {
-            // Random quests hand out things from this category.
-            itemConfig.RewardItemBlacklist.Add(id);
             AddToTrader(id, offer, price);
         }
     }
@@ -281,6 +289,8 @@ public class SaniMod(
         }
 
         pmcConfig.GlobalLootBlacklist.Add(details.NewId);
+        // Random quests would hand them out.
+        itemConfig.RewardItemBlacklist.Add(details.NewId);
         return true;
     }
 

@@ -13,6 +13,13 @@ using UnityEngine.UI;
 
 namespace Sani.Client
 {
+    public enum ImpactMark
+    {
+        Timer,
+        Icon,
+        Off
+    }
+
     /// <summary>The text and markers on the screen while you place something, or man or aim a mortar.</summary>
     internal static class SaniHud
     {
@@ -23,7 +30,7 @@ namespace Sani.Client
         private static readonly Color Busy = new(0.95f, 0.75f, 0.3f);
         private static readonly Color Bad = new(0.9f, 0.33f, 0.27f);
 
-        private static readonly List<(Image Dot, Label Time)> Shells = new();
+        private static readonly List<(Image Dot, Label Time, RectTransform Cross)> Shells = new();
 
         private static RectTransform _root;
         private static Label _panel;
@@ -85,8 +92,10 @@ namespace Sani.Client
             DeployedMortar mortar = MortarOperator.Mortar;
             string crates = MortarOperator.RoundsInCrates > 0 ? $" + {MortarOperator.RoundsInCrates} IN CRATES" : "";
             string rounds = SaniSettings.Current.Mortar.UnlimitedRounds ? "∞" : $"{MortarOperator.RoundsLeft}{crates}";
+            bool isHold = Plugin.HoldToAim.Value;
             string view = !SaniSettings.Current.Mortar.AllowAiming ? "" :
-                $"{GetKey(EGameKey.Aim)} {(AimView.IsActive ? "Back    Wheel Zoom" : "Aim from above")}    ";
+                AimView.IsActive ? $"{GetKey(EGameKey.Aim)} {(isHold ? "Let go to go back" : "Back")}    Wheel Zoom    " :
+                $"{GetKey(EGameKey.Aim)} {(isHold ? "Hold to aim from above" : "Aim from above")}    ";
             string mouse = MortarOperator.HasMouse && !AimView.IsActive ? "Mouse Fine aim    " : "";
             Write($"AZ {GetAzimuth(mortar.Yaw):000.0}°    MIL {GetMils(mortar.Elevation)}    " +
                   $"RANGE {DeployedMortar.GetRange(mortar.Elevation):0} m    ROUNDS {rounds}    {GetStatus()}",
@@ -144,25 +153,30 @@ namespace Sani.Client
                 if (count == Shells.Count)
                 {
                     Image dot = CreateImage(_map, "Shell", GetDot(), Vector2.one * 9f);
-                    Shells.Add((dot, new Label(_map, "Time", 22f)));
+                    Shells.Add((dot, new Label(_map, "Time", 22f), CreateCross(_map)));
                 }
 
-                (Image marker, Label time) = Shells[count++];
+                (Image marker, Label time, RectTransform cross) = Shells[count++];
                 // Rounds fly higher than the camera, so this marks the ground below them.
                 Vector3 below = shell.Position;
                 below.y = shell.Target.y;
                 marker.gameObject.SetActive(IsOnScreen(camera, below));
                 marker.color = Busy;
                 marker.rectTransform.anchoredPosition = GetScreenPoint(camera, below);
-                time.Rect.gameObject.SetActive(shell.IsMine && IsOnScreen(camera, shell.Target));
+                bool isMarked = shell.IsMine && IsOnScreen(camera, shell.Target);
+                Vector2 target = GetScreenPoint(camera, shell.Target);
+                time.Rect.gameObject.SetActive(isMarked && Plugin.ImpactMark.Value == ImpactMark.Timer);
                 time.Write($"{shell.SecondsLeft:0.0}");
-                time.Rect.anchoredPosition = GetScreenPoint(camera, shell.Target) + Vector2.up * 40f;
+                time.Rect.anchoredPosition = target + Vector2.up * 40f;
+                cross.gameObject.SetActive(isMarked && Plugin.ImpactMark.Value == ImpactMark.Icon);
+                cross.anchoredPosition = target;
             }
 
             for (int i = count; i < Shells.Count; i++)
             {
                 Shells[i].Dot.gameObject.SetActive(false);
                 Shells[i].Time.Rect.gameObject.SetActive(false);
+                Shells[i].Cross.gameObject.SetActive(false);
             }
         }
 
@@ -336,6 +350,23 @@ namespace Sani.Client
             image.sprite = sprite;
             image.raycastTarget = false;
             return image;
+        }
+
+        /// <summary>Diagonal, unlike the cursor, with a dark edge so it stands out on any ground.</summary>
+        private static RectTransform CreateCross(Transform parent)
+        {
+            RectTransform cross = CreateRect(parent, "Impact", Vector2.zero);
+            foreach ((Color color, Vector2 size) in new[] { (new Color(0f, 0f, 0f, 0.7f), new Vector2(28f, 7f)), (Busy, new Vector2(25f, 3f)) })
+            {
+                foreach (float angle in new[] { 45f, -45f })
+                {
+                    Image line = CreateImage(cross, "Line", null, size);
+                    line.color = color;
+                    line.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
+                }
+            }
+
+            return cross;
         }
 
         private static Sprite GetRing() => _ring != null ? _ring : _ring = CreateCircle(RingPixels, RingPixels / 2f - 6f);

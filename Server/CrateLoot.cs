@@ -1,7 +1,9 @@
 using System.Reflection;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
+using SPTarkov.Reflection.Patching;
 using SPTarkov.Server.Core.DI;
+using SPTarkov.Server.Core.Generators.Ragfair;
 using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
@@ -117,4 +119,28 @@ public class CrateLoot(
     }
 
     private static Vector3 ToVector(float[] values) => new() { X = values[0], Y = values[1], Z = values[2] };
+}
+
+/// <summary>Fills the crates on the flea market; the server only offers empty containers.</summary>
+public class FullCratePatch : AbstractPatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        typeof(RagfairAssortGenerator).GetMethod(nameof(RagfairAssortGenerator.GenerateRagfairAssortItems))!;
+
+    [PatchPostfix]
+    public static void Postfix(IEnumerable<List<Item>> __result)
+    {
+        foreach (var offer in __result.Where(items => items.Count == 1 && items[0].Template == SaniMod.Crate))
+        {
+            offer.AddRange(Enumerable.Range(0, SaniMod.RoundsPerCrate).Select(i => new Item
+            {
+                Id = new MongoId(),
+                Template = SaniMod.Round,
+                ParentId = offer[0].Id,
+                SlotId = SaniMod.CrateGrid,
+                Location = new ItemLocationOrIndex(new ItemLocation { X = i, Y = 0 }),
+                Upd = new Upd { StackObjectsCount = 1 },
+            }).ToList());
+        }
+    }
 }

@@ -427,6 +427,22 @@ namespace Sani.Client.Patches
         }
     }
 
+    /// <summary>Rounds weigh less while they are in a crate.</summary>
+    internal sealed class CrateWeightPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod() =>
+            AccessTools.PropertyGetter(typeof(ContainerCollection), nameof(ContainerCollection.TotalWeight));
+
+        [PatchPostfix]
+        private static void Postfix(ContainerCollection __instance, ref float __result)
+        {
+            if (__instance.IsCrate())
+            {
+                __result = Mathf.Lerp(__result, __instance.Weight, SaniSettings.Current.Items.CrateWeightReduction / 100f);
+            }
+        }
+    }
+
     /// <summary>From up there, fog would hide the whole map.</summary>
     internal sealed class FogPatch : ModulePatch
     {

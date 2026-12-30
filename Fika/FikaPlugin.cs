@@ -19,7 +19,7 @@ using FikaCore = Fika.Core.FikaPlugin;
 
 namespace Sani.Fika
 {
-    [BepInPlugin("com.hazeofdream.sani.fika", "2B11 Sani Fika", "1.0.0")]
+    [BepInPlugin("com.hazeofdream.sani.fika", "2B11 Sani Fika", "1.0.1")]
     [BepInDependency("com.hazeofdream.sani", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("com.fika.core", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency(Plugin.FikaHeadless, BepInDependency.DependencyFlags.SoftDependency)]
