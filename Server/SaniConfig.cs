@@ -87,7 +87,7 @@ public record ItemSettings
     public int TraderLoyaltyLevel { get; init; } = 3;
     public int MortarPriceRoubles { get; init; } = 420000;
     public int RoundPriceRoubles { get; init; } = 38000;
-    public double MortarWeight { get; init; } = 18;
+    public double MortarWeight { get; init; } = 15;
     public double RoundWeight { get; init; } = 5;
 
     /// <summary>Weight of an empty crate.</summary>
