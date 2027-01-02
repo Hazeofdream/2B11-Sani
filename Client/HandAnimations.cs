@@ -339,14 +339,7 @@ namespace Sani.Client
             _spot = spot;
             _facing = facing;
             Quaternion rotation = Quaternion.Euler(0f, facing, 0f);
-            Key[] keys = GetSetUpKeys(deployed?.GetStand(rotation) ?? GetStand(spot, rotation));
-            Array.Reverse(keys);
-            for (int i = 0; i < keys.Length; i++)
-            {
-                keys[i].Time = Kind.WorkSeconds - keys[i].Time;
-            }
-
-            Begin(keys);
+            Begin(GetPackUpKeys(deployed?.GetStand(rotation) ?? GetStand(spot, rotation), facing, deployed));
             _isPacking = true;
             _sounds = PackUpSounds;
             _speed = Kind.GetWorkSpeed(true);
@@ -423,6 +416,19 @@ namespace Sani.Client
         protected abstract Key GetCarried(Vector3 sway);
 
         protected abstract Key[] GetSetUpKeys(RigPose stand);
+
+        /// <summary>The set-up in reverse, unless it depends on where they stand.</summary>
+        protected virtual Key[] GetPackUpKeys(RigPose stand, float facing, Deployed deployed)
+        {
+            Key[] keys = GetSetUpKeys(stand);
+            Array.Reverse(keys);
+            for (int i = 0; i < keys.Length; i++)
+            {
+                keys[i].Time = Kind.WorkSeconds - keys[i].Time;
+            }
+
+            return keys;
+        }
 
         /// <summary>How it will stand on a spot.</summary>
         protected abstract RigPose GetStand(Vector3 spot, Quaternion facing);
@@ -576,6 +582,9 @@ namespace Sani.Client
         private static readonly Hold RightUpright = new() { Part = HoldPart.Barrel, Along = 0.9f, Side = 155f, Radius = 0.09f };
         private static readonly Hold OnLeg = new() { Part = HoldPart.LeftLeg, Along = 0.3f, Side = 180f, Radius = 0.03f };
 
+        // Packing it up, the feet swing away from you as the barrel comes up, unless they point away enough already.
+        private const float MaxTurn = 60f;
+
         // Upright behind your shoulder, on its way to your back.
         private static readonly Key Stowed = new() { Point = new(0.42f, -0.9f, -0.6f), Rig = RigPose.GetFolded(80f) };
 
@@ -634,6 +643,61 @@ namespace Sani.Client
                 new Key { Time = PushEnd, IsOnSpot = true, Point = MortarRig.Ball, Rig = stand, Left = LeftUpright, Right = RightUpright },
                 new Key { Time = 3.55f, IsOnSpot = true, Point = MortarRig.Ball, Rig = stand, Left = LeftUpright, Right = RightUpright },
                 new Key { Time = SetUpSeconds, IsOnSpot = true, Point = MortarRig.Ball, Rig = stand }
+            };
+        }
+
+        protected override Key[] GetPackUpKeys(RigPose stand, float facing, Deployed deployed)
+        {
+            // All turns are as they see it from where they stand.
+            float turn = deployed is DeployedMortar mortar ? Mathf.DeltaAngle(facing, mortar.Yaw) : 0f;
+            float turned = Mathf.Clamp(turn, -MaxTurn, MaxTurn);
+            float lifted = Mathf.Lerp(turned, Carried.Turn, 0.35f);
+
+            // The hand on the side of the legs folds them, while the other one holds the barrel higher up.
+            bool isLeft = turn <= 0f;
+            var onLeg = new Hold { Part = isLeft ? HoldPart.LeftLeg : HoldPart.RightLeg, Along = 0.4f, Side = isLeft ? 150f : 210f, Radius = 0.03f };
+            Key At(float time, float at, RigPose rig, float left, float right) => new()
+            {
+                Time = time, IsOnSpot = true, Point = MortarRig.Ball, Turn = at, Rig = rig,
+                Left = new Hold { Part = HoldPart.Barrel, Along = left, Side = 260f - at, Radius = 0.09f },
+                Right = new Hold { Part = HoldPart.Barrel, Along = right, Side = 100f - at, Radius = 0.09f }
+            };
+            Key Upright(float time, RigPose rig) => At(time, turned, rig, isLeft ? 0.7f : 0.9f, isLeft ? 0.9f : 0.7f);
+
+            // From the side, the barrel leans across your view: the hand on that side takes the top, so that no arm crosses it.
+            float across = 0.1f * (1f - 2f * Mathf.Abs(turned) / MaxTurn) * (isLeft ? -1f : 1f);
+            Key Leaning(float time) => At(time, turn, stand, 0.8f + across, 0.8f - across);
+            Key WithLeg(Key key)
+            {
+                if (isLeft)
+                {
+                    key.Left = onLeg;
+                }
+                else
+                {
+                    key.Right = onLeg;
+                }
+
+                return key;
+            }
+
+            // The baseplate stays where it is until it is lifted.
+            RigPose upright = RigPose.GetFolded(92f);
+            upright.Plate = Quaternion.Euler(0f, turn - turned, 0f) * stand.Plate;
+            RigPose spread = upright;
+            spread.Legs = 1f;
+            Key lift = At(3.25f, lifted, RigPose.GetFolded(88f), 0.75f, 0.5f);
+            lift.Point = new Vector3(0f, 0.32f, -0.05f);
+            return new[]
+            {
+                new Key { IsOnSpot = true, Point = MortarRig.Ball, Turn = turn, Rig = stand },
+                Leaning(0.45f),
+                Leaning(SetUpSeconds - PushEnd),
+                Upright(SetUpSeconds - PushStart, spread),
+                WithLeg(Upright(1.85f, spread)),
+                WithLeg(Upright(2.55f, upright)),
+                At(3f, turned, upright, 0.75f, 0.5f),
+                lift
             };
         }
 
@@ -1043,6 +1107,7 @@ namespace Sani.Client
         None,
         Barrel,
         LeftLeg,
+        RightLeg,
 
         /// <summary>At the ends of a crate.</summary>
         Cleat

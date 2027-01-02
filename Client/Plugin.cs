@@ -15,7 +15,7 @@ using UnityEngine;
 
 namespace Sani.Client
 {
-    [BepInPlugin("com.hazeofdream.sani", "2B11 Sani", "1.0.1")]
+    [BepInPlugin("com.hazeofdream.sani", "2B11 Sani", "1.0.2")]
     [BepInDependency(FikaHeadless, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BasePlugin
     {

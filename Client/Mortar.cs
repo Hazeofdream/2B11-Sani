@@ -337,6 +337,12 @@ namespace Sani.Client
         /// <summary>Which way someone at a position faces to pack it up.</summary>
         public abstract float GetFacing(Vector3 from);
 
+        /// <summary>Where someone goes next to get to where they pack it up, and whether that is the place.</summary>
+        public abstract (Vector3 Point, bool IsLast) GetWay(Vector3 from);
+
+        /// <returns>Where they should be standing by when while they pack it up, in seconds at normal speed.</returns>
+        public abstract (Vector3 Point, float Time) GetStep(Vector3 from, float time);
+
         /// <summary>How its parts are turned towards each other now, for someone who faces this way.</summary>
         public abstract RigPose GetStand(Quaternion facing);
     }
@@ -354,6 +360,17 @@ namespace Sani.Client
         private const float MaxFeetOffset = 0.3f;
         private const float RecoilLength = 0.07f;
         private const float RecoilSeconds = 0.35f;
+
+        // Packing it up, you stand within reach of where your hands go on the barrel, with room to pull it upright.
+        private const float GripLength = 0.8f;
+        private const float Reach = 0.88f;
+        private const float Room = 0.62f;
+        private const float UprightRoom = 0.77f;
+
+        // Clear of the bipod, or else you go around it.
+        private const float MaxAhead = 0.75f;
+        private const float FeetRoom = 0.9f;
+        private const float Aside = 1.2f;
 
         // The range follows the sine of twice the elevation, as it does for a real shell.
         private static readonly float SteepestReach = GetReach(MortarRig.MaxElevation);
@@ -446,7 +463,55 @@ namespace Sani.Client
             return MortarRig.GetStand(MortarRig.RestElevation, GetFeetHeight(origin, rotation), plate);
         }
 
-        public override float GetFacing(Vector3 from) => Yaw;
+        /// <summary>Towards the barrel.</summary>
+        public override float GetFacing(Vector3 from)
+        {
+            Vector3 way = GetPoint(new Vector3(0f, 0f, GripAhead / 2f)) - from;
+            return Mathf.Repeat(Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, 360f);
+        }
+
+        public override (Vector3, bool) GetWay(Vector3 from)
+        {
+            Vector3 local = GetLocal(from);
+            return local.z > Ahead + 0.35f && Mathf.Abs(local.x) < Aside - 0.1f
+                ? (GetPoint(new Vector3(local.x < 0f ? -Aside : Aside, 0f, local.z)), false)
+                : (GetStance(local, false), true);
+        }
+
+        public override (Vector3, float) GetStep(Vector3 from, float time)
+        {
+            bool isPulling = time > HeldMortar.SetUpSeconds - HeldMortar.PushEnd;
+            return (GetStance(GetLocal(from), isPulling),
+                isPulling ? HeldMortar.SetUpSeconds - HeldMortar.PushStart : MortarDeployable.StepSeconds);
+        }
+
+        // Of where you hold the barrel, on the ground.
+        private float GripAhead => GripLength * Mathf.Cos(Elevation * Mathf.Deg2Rad);
+
+        private float Ahead => Mathf.Min(MaxAhead, _rig.Bipod.localPosition.z - FeetRoom);
+
+        /// <summary>The nearest place from which the barrel is within reach: where they are already, if possible.</summary>
+        private Vector3 GetStance(Vector3 local, bool isUpright)
+        {
+            var grip = new Vector3(0f, 0f, isUpright ? 0f : GripAhead);
+            Vector3 away = local - grip;
+            Vector3 stance = grip + away.normalized * Mathf.Clamp(away.magnitude, isUpright ? UprightRoom : Room, Reach);
+            float ahead = Ahead;
+            if (stance.z > ahead)
+            {
+                float side = Mathf.Sqrt(Reach * Reach - (ahead - grip.z) * (ahead - grip.z));
+                stance = new Vector3(local.x < 0f ? -side : side, 0f, ahead);
+            }
+
+            return GetPoint(stance);
+        }
+
+        private Vector3 GetLocal(Vector3 position)
+        {
+            Vector3 local = Quaternion.Inverse(Rotation) * (position - Origin);
+            local.y = 0f;
+            return local;
+        }
 
         public override RigPose GetStand(Quaternion facing) => Stand;
 
@@ -727,9 +792,12 @@ namespace Sani.Client
                 return default;
             }
 
-            (Transform piece, Vector3 start, Vector3 axis, Vector3 front) = hold.Part == HoldPart.Barrel
-                ? (Barrel, Vector3.zero, GetBore(RestElevation), Vector3.Cross(Vector3.right, GetBore(RestElevation)))
-                : (_legLeft, GetLeg(-0.077f, -0.054f), GetLeg(-0.576f, 0.817f), LegAxis);
+            (Transform piece, Vector3 start, Vector3 axis, Vector3 front) = hold.Part switch
+            {
+                HoldPart.LeftLeg => (_legLeft, GetLeg(-0.077f, -0.054f), GetLeg(-0.576f, 0.817f), LegAxis),
+                HoldPart.RightLeg => (_legRight, GetLeg(0.077f, -0.054f), GetLeg(0.576f, 0.817f), LegAxis),
+                _ => (Barrel, Vector3.zero, GetBore(RestElevation), Vector3.Cross(Vector3.right, GetBore(RestElevation)))
+            };
 
             Vector3 right = Vector3.Cross(axis, front);
             right = right.x < 0f ? -right : right;

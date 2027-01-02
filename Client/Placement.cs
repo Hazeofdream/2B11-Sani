@@ -43,17 +43,14 @@ namespace Sani.Client
         /// <summary>How long you take to look at it, how far down you look and how far you crouch.</summary>
         public abstract (float Seconds, float Pitch, float PoseLevel) Stoop { get; }
 
-        /// <summary>Where you walk to before you pack it up, and how far to the side you get past it.</summary>
-        public abstract (Vector3 Point, float Aside) Approach { get; }
-
         public static Deployable Of(Item item) => item.IsMortar() ? Mortar : item.IsCrate() ? Crate : null;
 
         public static Deployable Of(DeployKind kind) => kind == DeployKind.Crate ? Crate : Mortar;
 
         public virtual float GetWorkSpeed(bool isPacking) => 1f;
 
-        /// <returns>Where you should be standing by when, in seconds at normal speed.</returns>
-        public abstract (Vector3 Point, float Time) GetStep(float time, bool isPacking);
+        /// <returns>Where you should be standing by when to set it up, in seconds at normal speed.</returns>
+        public abstract (Vector3 Point, float Time) GetStep(float time);
 
         /// <returns>What is wrong with a spot, or null.</returns>
         public abstract string GetProblem(RaycastHit ground, Quaternion facing);
@@ -76,7 +73,7 @@ namespace Sani.Client
         // Where you stand to unfold it, and where after pushing it over onto its feet.
         private static readonly Vector3 WorkPoint = new(-0.36f, 0f, -0.7f);
         private static readonly Vector3 PushPoint = new(-0.3f, 0f, -0.42f);
-        private const float StepSeconds = 0.6f;
+        public const float StepSeconds = 0.6f;
 
         public override DeployKind Kind => DeployKind.Mortar;
         public override string Name => "mortar";
@@ -85,7 +82,6 @@ namespace Sani.Client
         public override Item StandIn => SaniAssets.Mortar;
         public override float WorkSeconds => HeldMortar.SetUpSeconds;
         public override (float, float, float) Stoop => (0.6f, 38f, 0.5f);
-        public override (Vector3, float) Approach => (new Vector3(-0.4f, 0f, -0.8f), 1.2f);
 
         public override float GetWorkSpeed(bool isPacking)
         {
@@ -93,17 +89,8 @@ namespace Sani.Client
             return WorkSeconds / (isPacking ? settings.PickUpSeconds : settings.SetUpSeconds);
         }
 
-        public override (Vector3, float) GetStep(float time, bool isPacking)
-        {
-            if (isPacking)
-            {
-                return time < WorkSeconds - HeldMortar.PushEnd
-                    ? (PushPoint, StepSeconds)
-                    : (WorkPoint, WorkSeconds - HeldMortar.PushStart);
-            }
-
-            return time < HeldMortar.PushStart ? (WorkPoint, StepSeconds) : (PushPoint, HeldMortar.PushEnd);
-        }
+        public override (Vector3, float) GetStep(float time) =>
+            time < HeldMortar.PushStart ? (WorkPoint, StepSeconds) : (PushPoint, HeldMortar.PushEnd);
 
         public override string GetProblem(RaycastHit ground, Quaternion facing)
         {
@@ -159,8 +146,8 @@ namespace Sani.Client
 
         private const float MaxSlope = 15f;
         private const float MaxGap = 0.12f;
-        private const float StepSeconds = 0.5f;
-        private static readonly Vector3 WorkPoint = new(0f, 0f, -0.5f);
+        public const float StepSeconds = 0.5f;
+        public static readonly Vector3 WorkPoint = new(0f, 0f, -0.5f);
 
         public override DeployKind Kind => DeployKind.Crate;
         public override string Name => "crate";
@@ -169,9 +156,8 @@ namespace Sani.Client
         public override Item StandIn => SaniAssets.Crate;
         public override float WorkSeconds => HeldCrate.SetUpSeconds;
         public override (float, float, float) Stoop => (0.4f, 42f, 0f);
-        public override (Vector3, float) Approach => (new Vector3(0f, 0f, -0.65f), 0.95f);
 
-        public override (Vector3, float) GetStep(float time, bool isPacking) => (WorkPoint, StepSeconds);
+        public override (Vector3, float) GetStep(float time) => (WorkPoint, StepSeconds);
 
         public override string GetProblem(RaycastHit ground, Quaternion facing)
         {
@@ -572,7 +558,7 @@ namespace Sani.Client
             ShowHands(player, true);
 
             GameObject ghost = _ghost;
-            DeployWork.Begin(player, Kind, _spot, _facing, false, isDone =>
+            DeployWork.Begin(player, Kind, _spot, _facing, null, isDone =>
             {
                 if (_ghost != ghost)
                 {
@@ -656,7 +642,6 @@ namespace Sani.Client
 
             Carrier.LetGo();
             _deployed = deployed;
-            _facing = deployed.GetFacing(player.Position);
             _stage = Stage.Walking;
             _since = Time.time;
             _isPacked = false;
@@ -749,34 +734,20 @@ namespace Sani.Client
             }
         }
 
-        /// <summary>Takes you around it to where you pack it up.</summary>
+        /// <summary>Takes you to where you pack it up, if you are not there yet.</summary>
         /// <returns>True once you are there, or can not get any closer.</returns>
         private static bool Walk(Player player)
         {
-            Quaternion facing = Quaternion.Euler(0f, _facing, 0f);
-            Vector3 start = _deployed.Kind.Approach.Point;
-            Vector3 way = GetWay(Quaternion.Inverse(facing) * (player.Position - _deployed.Origin));
-            Vector3 step = _deployed.Origin + facing * way - player.Position;
+            (Vector3 point, bool isLast) = _deployed.GetWay(player.Position);
+            Vector3 step = point - player.Position;
             step.y = 0f;
             player.Push(Vector3.ClampMagnitude(step, WalkSpeed * Time.deltaTime));
 
+            _facing = _deployed.GetFacing(player.Position);
             Vector2 view = player.Rotation;
             player.Rotation = new Vector2(Mathf.MoveTowardsAngle(view.x, _facing, TurnSpeed * Time.deltaTime), view.y);
-            bool isThere = way == start && step.magnitude < 0.1f && Mathf.Abs(Mathf.DeltaAngle(player.Rotation.x, _facing)) < 2f;
+            bool isThere = isLast && step.magnitude < 0.1f && Mathf.Abs(Mathf.DeltaAngle(player.Rotation.x, _facing)) < 2f;
             return isThere || Time.time > _since + WalkSeconds;
-        }
-
-        private static Vector3 GetWay(Vector3 from)
-        {
-            (Vector3 start, float aside) = _deployed.Kind.Approach;
-            float side = from.x < 0f ? -1f : 1f;
-            float distance = Mathf.Abs(from.x);
-            if (from.z > 0.3f && distance < aside - 0.1f)
-            {
-                return new Vector3(side * aside, 0f, from.z);
-            }
-
-            return from.z > -0.5f ? new Vector3(side * Mathf.Max(distance, 0.8f), 0f, -0.6f) : start;
         }
 
         private static void Work(Player player)
@@ -788,7 +759,7 @@ namespace Sani.Client
                 PlayerId = player.ProfileId, ItemId = deployed.Id, Kind = deployed.Kind.Kind, Action = HoldAction.PackUp,
                 Spot = deployed.Origin, Yaw = _facing
             });
-            DeployWork.Begin(player, deployed.Kind, deployed.Origin, Quaternion.Euler(0f, _facing, 0f), true, isDone =>
+            DeployWork.Begin(player, deployed.Kind, deployed.Origin, Quaternion.Euler(0f, _facing, 0f), deployed, isDone =>
             {
                 if (_deployed != deployed)
                 {
@@ -874,18 +845,20 @@ namespace Sani.Client
         private const float RiseSeconds = 0.4f;
 
         private static Deployable _kind;
-        private static bool _isPacking;
+        private static Deployed _deployed;
         private static float _speed;
         private static float _startedAt;
         private static float _poseLevel;
         private static Vector3 _spot;
         private static Quaternion _rotation;
 
+        /// <param name="deployed">What you pack up, or null to set something up.</param>
         /// <param name="onEnd">Whether you finished it. This runs inside the animation, where Unity destroys nothing at once.</param>
-        public static void Begin(Player player, Deployable kind, Vector3 spot, Quaternion rotation, bool isPacking, Action<bool> onEnd)
+        public static void Begin(Player player, Deployable kind, Vector3 spot, Quaternion rotation, Deployed deployed, Action<bool> onEnd)
         {
+            bool isPacking = deployed != null;
             _kind = kind;
-            _isPacking = isPacking;
+            _deployed = deployed;
             _speed = kind.GetWorkSpeed(isPacking);
             _startedAt = Time.time;
             _poseLevel = player.MovementContext.PoseLevel;
@@ -929,10 +902,10 @@ namespace Sani.Client
                 player.Rotation = new Vector2(Mathf.LerpAngle(view.x, _rotation.eulerAngles.y, share), Mathf.Lerp(view.y, pitch, share));
             }
 
-            (Vector3 point, float by) = _kind.GetStep(time, _isPacking);
+            (Vector3 point, float by) = _deployed?.GetStep(player.Position, time) ?? _kind.GetStep(time);
             if (time < by)
             {
-                Vector3 step = _spot + _rotation * point - player.Position;
+                Vector3 step = (_deployed != null ? point : _spot + _rotation * point) - player.Position;
                 step.y = 0f;
                 player.Push(step * GetShare(by - time));
             }

@@ -106,6 +106,10 @@ namespace Sani.Client
         private const float RestDistance = 0.005f;
         private const float LidSeconds = 0.6f;
 
+        // Where you walk to before you pick it up, and how far to the side you get past it.
+        private static readonly Vector3 Approach = new(0f, 0f, -0.65f);
+        private const float Aside = 0.95f;
+
         private readonly Transform _root;
         private readonly GameObject _rig;
         private readonly CrateModel _model;
@@ -165,6 +169,25 @@ namespace Sani.Client
             bool isBehind = Vector3.Dot(from - Origin, Quaternion.Euler(0f, facing, 0f) * Vector3.forward) > 0f;
             return Mathf.Repeat(isBehind && !IsOpen ? facing + 180f : facing, 360f);
         }
+
+        public override (Vector3, bool) GetWay(Vector3 from)
+        {
+            Quaternion facing = Quaternion.Euler(0f, GetFacing(from), 0f);
+            Vector3 local = Quaternion.Inverse(facing) * (from - Origin);
+            float side = local.x < 0f ? -1f : 1f;
+            float distance = Mathf.Abs(local.x);
+            if (local.z > 0.3f && distance < Aside - 0.1f)
+            {
+                return (Origin + facing * new Vector3(side * Aside, 0f, local.z), false);
+            }
+
+            return local.z > -0.5f
+                ? (Origin + facing * new Vector3(side * Mathf.Max(distance, 0.8f), 0f, -0.6f), false)
+                : (Origin + facing * Approach, true);
+        }
+
+        public override (Vector3, float) GetStep(Vector3 from, float time) =>
+            (Origin + Quaternion.Euler(0f, GetFacing(from), 0f) * CrateDeployable.WorkPoint, CrateDeployable.StepSeconds);
 
         public override RigPose GetStand(Quaternion facing)
         {

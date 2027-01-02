@@ -2,7 +2,7 @@
 
 Adds the **2B11 "Sani" 120 mm mortar** to Escape from Tarkov: carry it into a raid, set it up, get on it and shell a spot you pick on a view of the map from above.
 
-- The mortar is a 5x4 item that weighs 18 kg, and its rounds are 1x3 items of 5 kg. Prapor sells both (LL3), and they are on the flea market.
+- The mortar is a 5x4 item that weighs 15 kg, and its rounds are 1x3 items of 5 kg. Prapor sells both (LL3), and they are on the flea market.
 - You carry it in your backpack, on your sling or on your back, and take it in your hands like a weapon. While you have it with you, weight slows your sprint as much as your walk, down to 70% of full speed at most.
 - You set it up much like a tripwire: a preview shows where it will stand, then your character puts the baseplate down, spreads the legs and pushes the barrel over onto them.
 - Once it stands, it blocks the way like any other solid object, and anyone can use it or pick it up again. While you are on it, you turn it and raise or lower the barrel by hand.
@@ -35,7 +35,7 @@ With Fika, everyone in the raid needs the same version of both plugins: the host
 1. Take the mortar in your hands with the key of the weapon slot it is in, or choose **Deploy** in its menu in your inventory, wherever you carry it. Either way you go straight on to picking a spot. You can walk around with it, but lying down puts it away.
 2. A preview follows where you look. It is green where the mortar can stand: level ground, some room in front of you, and open sky above it.
 3. Hold **Fire** (left mouse) to set it up there, which takes 4 seconds by default. Letting go, moving off or pressing something else stops the set-up. Draw a weapon to put the mortar away again. **Escape** hides the preview, and **Fire** brings it back.
-4. Look at the mortar and choose **Use** to get on it, or **Pick up** to pack it up and take it back, which also takes 4 seconds by default and stops when you move or press something. It stays in your hands, ready to set up again, and has its place on your back or sling if there is room, otherwise in your backpack. Nobody can use or pick up a mortar that someone else is on. A mortar that is still standing when you leave the raid stays behind.
+4. Look at the mortar and choose **Use** to get on it, or **Pick up** to pack it up and take it back, which also takes 4 seconds by default and stops when you move or press something. You can do that from any side: you stay where you are if the barrel is within reach, and step closer if it is not. It stays in your hands, ready to set up again, and has its place on your back or sling if there is room, otherwise in your backpack. Nobody can use or pick up a mortar that someone else is on. A mortar that is still standing when you leave the raid stays behind.
 5. On the mortar:
 
 | Control | What it does |
@@ -112,7 +112,7 @@ The server creates this file with the defaults below the first time it starts, s
 | `Items.TraderLoyaltyLevel` | 3 | Loyalty level needed |
 | `Items.MortarPriceRoubles` | 420000 | |
 | `Items.RoundPriceRoubles` | 38000 | |
-| `Items.MortarWeight` | 18 | Kilograms |
+| `Items.MortarWeight` | 15 | Kilograms |
 | `Items.RoundWeight` | 5 | Kilograms, outside a crate |
 | `Items.CrateWeight` | 2 | Kilograms, without rounds |
 | `Items.CrateWeightReduction` | 50 | How much lighter rounds are while they are in a crate, in percent. 0: no difference, 100: they weigh nothing |
