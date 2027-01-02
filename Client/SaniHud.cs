@@ -93,8 +93,9 @@ namespace Sani.Client
             string crates = MortarOperator.RoundsInCrates > 0 ? $" + {MortarOperator.RoundsInCrates} IN CRATES" : "";
             string rounds = SaniSettings.Current.Mortar.UnlimitedRounds ? "∞" : $"{MortarOperator.RoundsLeft}{crates}";
             bool isHold = Plugin.HoldToAim.Value;
+            string zoom = $"[{Plugin.ZoomIn.Value}] [{Plugin.ZoomOut.Value}]".ToUpper();
             string view = !SaniSettings.Current.Mortar.AllowAiming ? "" :
-                AimView.IsActive ? $"{GetKey(EGameKey.Aim)} {(isHold ? "Let go to go back" : "Back")}    Wheel Zoom    " :
+                AimView.IsActive ? $"{GetKey(EGameKey.Aim)} {(isHold ? "Let go to go back" : "Back")}    {zoom} Zoom    " :
                 $"{GetKey(EGameKey.Aim)} {(isHold ? "Hold to aim from above" : "Aim from above")}    ";
             string mouse = MortarOperator.HasMouse && !AimView.IsActive ? "Mouse Fine aim    " : "";
             Write($"AZ {GetAzimuth(mortar.Yaw):000.0}°    MIL {GetMils(mortar.Elevation)}    " +

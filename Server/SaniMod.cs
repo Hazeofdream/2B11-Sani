@@ -21,7 +21,7 @@ public record ModMetadata : IModMetadata
     public string Name { get; init; } = "2B11 Sani";
     public string Author { get; init; } = "Haze_of_dream";
     public List<string>? Contributors { get; init; }
-    public SemanticVersioning.Version Version { get; init; } = new("1.0.2");
+    public SemanticVersioning.Version Version { get; init; } = new("1.0.3");
     public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
     public List<string>? Incompatibilities { get; init; }
     public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
@@ -222,6 +222,8 @@ public class SaniMod(
                 FlightSpeed = Math.Clamp(mortar.FlightSpeed, 0.25, 10),
                 SetUpSeconds = Math.Clamp(mortar.SetUpSeconds, 0.5, 120),
                 PickUpSeconds = Math.Clamp(mortar.PickUpSeconds, 0.5, 120),
+                CrateSetUpSeconds = Math.Clamp(mortar.CrateSetUpSeconds, 0.5, 120),
+                CratePickUpSeconds = Math.Clamp(mortar.CratePickUpSeconds, 0.5, 120),
                 CrateRange = Math.Clamp(mortar.CrateRange, 2.5, 25),
                 MarkSeconds = Math.Clamp(mortar.MarkSeconds, 5, 600),
                 MarkViewRange = Math.Clamp(mortar.MarkViewRange, 2, 100),

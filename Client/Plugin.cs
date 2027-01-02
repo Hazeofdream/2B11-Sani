@@ -4,6 +4,7 @@ using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
+using BepInEx.Unity.IL2CPP.Configuration;
 using EFT;
 using EFT.InventoryLogic;
 using Il2CppInterop.Runtime.InteropTypes;
@@ -15,7 +16,7 @@ using UnityEngine;
 
 namespace Sani.Client
 {
-    [BepInPlugin("com.hazeofdream.sani", "2B11 Sani", "1.0.2")]
+    [BepInPlugin("com.hazeofdream.sani", "2B11 Sani", "1.0.3")]
     [BepInDependency(FikaHeadless, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BasePlugin
     {
@@ -27,9 +28,10 @@ namespace Sani.Client
         internal static ConfigEntry<float> MouseSpeed;
         internal static ConfigEntry<bool> InvertPitch;
         internal static ConfigEntry<bool> HoldToAim;
+        internal static ConfigEntry<KeyboardShortcut> ZoomIn;
+        internal static ConfigEntry<KeyboardShortcut> ZoomOut;
         internal static ConfigEntry<bool> TurnView;
         internal static ConfigEntry<bool> NorthUp;
-        internal static ConfigEntry<bool> LightUpView;
         internal static ConfigEntry<bool> HoldToSetUp;
         internal static ConfigEntry<bool> QueueShots;
         internal static ConfigEntry<bool> ControlHints;
@@ -57,12 +59,14 @@ namespace Sani.Client
                 "Moving the mouse up lowers the barrel, or moves the cursor down on the view from above, and the other way round.");
             HoldToAim = Config.Bind("Aiming", "Hold to aim", true,
                 "The view from above stays open while you hold the aim key. Off: press it to open the view, and again to close it.");
+            ZoomIn = Config.Bind("Aiming", "Zoom in", new KeyboardShortcut(KeyCode.WheelUp),
+                "Zooms in on the view from above. WheelUp and WheelDown are the mouse wheel; any other key zooms for as long as you hold it.");
+            ZoomOut = Config.Bind("Aiming", "Zoom out", new KeyboardShortcut(KeyCode.WheelDown),
+                "Zooms out on the view from above. WheelUp and WheelDown are the mouse wheel; any other key zooms for as long as you hold it.");
             TurnView = Config.Bind("Aiming", "Turn with mortar", true,
                 "The view from above turns along with the mortar. Off: its top stays where the mortar pointed when you opened it.");
             NorthUp = Config.Bind("Aiming", "North up", false,
                 "Keeps north at the top of the view from above, whatever \"Turn with mortar\" says.");
-            LightUpView = Config.Bind("Aiming", "Light up the view", false,
-                "Adds some light to the view from above, so that you can see the ground at night. Off: it is as dark as the raid.");
             HoldToSetUp = Config.Bind("Placing", "Hold to set up", true,
                 "Hold fire while your character sets something up; letting go stops it. Off: press it once.");
             QueueShots = Config.Bind("Firing", "Queue shots", true,
@@ -71,7 +75,7 @@ namespace Sani.Client
                 "Shows the keys you can use while you carry or set something up, or man a mortar, and what the preview says about a spot.");
             WorkTimer = Config.Bind("Interface", "Set-up and pick-up timer", false,
                 "Shows the message with the seconds left while you set something up or pick it up.");
-            ImpactMark = Config.Bind("Interface", "Impact marker", Client.ImpactMark.Timer,
+            ImpactMark = Config.Bind("Interface", "Impact marker", Client.ImpactMark.Icon,
                 "What the view from above shows where your rounds in the air will land. Timer: the seconds left. Icon: a cross. Off: nothing.");
             ShowMarks = Config.Bind("Mortar ping", "Show", true,
                 "Shows the targets marked with a rangefinder. Off: you can still mark targets for others.");
@@ -103,7 +107,7 @@ namespace Sani.Client
                 Enable(new UnslingPatch());
                 Enable(new VisualPassPatch());
                 Enable(new ArmScalePatch());
-                Enable(new SprintPatch());
+                Enable(new MotionPatch());
                 Enable(new CommandPatch());
                 Enable(new AxesPatch());
                 Enable(new FogPatch());
@@ -227,12 +231,15 @@ namespace Sani.Client
         public float FlightSpeed { get; set; } = 1.5f;
         public float SetUpSeconds { get; set; } = 4f;
         public float PickUpSeconds { get; set; } = 4f;
+        public float CrateSetUpSeconds { get; set; } = 1.6f;
+        public float CratePickUpSeconds { get; set; } = 1.6f;
         public float CrateRange { get; set; } = 5f;
         public float MarkSeconds { get; set; } = 60f;
         public float MarkViewRange { get; set; } = 10f;
         public bool UnlimitedRounds { get; set; }
         public bool SafetyChecks { get; set; }
         public bool AllowAiming { get; set; } = true;
+        public bool LightUpView { get; set; }
     }
 
     internal sealed class ExplosionSettings
@@ -247,7 +254,7 @@ namespace Sani.Client
 
     internal sealed class ItemSettings
     {
-        public float CrateWeightReduction { get; set; } = 50f;
+        public float CrateWeightReduction { get; set; } = 83f;
     }
 
     internal static class GameExtensions

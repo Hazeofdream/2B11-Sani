@@ -215,6 +215,15 @@ namespace Sani.Client.Patches
                 }
             }
         }
+
+        [PatchPostfix]
+        private static void Postfix()
+        {
+            if (Walker.IsActive)
+            {
+                Walker.PressKeys(GamePlayerOwner.MyPlayer);
+            }
+        }
     }
 
     /// <summary>"Deploy" in the menu of a mortar or a crate you carry.</summary>
@@ -331,8 +340,11 @@ namespace Sani.Client.Patches
         }
     }
 
-    /// <summary>The game hardly slows your sprint however much you carry. With a mortar or a crate, it slows as much as your walk does.</summary>
-    internal sealed class SprintPatch : ModulePatch
+    /// <summary>
+    /// Steers you on your way to the muzzle and back. The game also hardly slows your sprint however much you carry:
+    /// with a mortar or a crate, it slows as much as your walk does.
+    /// </summary>
+    internal sealed class MotionPatch : ModulePatch
     {
         // Your walk can slow to nothing.
         private const float Slowest = 0.7f;
@@ -346,7 +358,8 @@ namespace Sani.Client.Patches
         [PatchPrefix]
         private static void Prefix(MovementState __instance, ref Vector3 motion)
         {
-            if (__instance.Name != EPlayerState.Sprint)
+            bool isSprint = __instance.Name == EPlayerState.Sprint;
+            if (!isSprint && !Walker.IsActive)
             {
                 return;
             }
@@ -354,6 +367,12 @@ namespace Sani.Client.Patches
             Player player = __instance.MovementContext._player;
             if (!player.IsYourPlayer)
             {
+                return;
+            }
+
+            if (Walker.IsActive)
+            {
+                Walker.Steer(player, ref motion);
                 return;
             }
 

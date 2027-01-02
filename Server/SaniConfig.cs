@@ -40,6 +40,12 @@ public record MortarSettings
     /// <summary>Seconds it takes to pack the mortar up again.</summary>
     public double PickUpSeconds { get; init; } = 4;
 
+    /// <summary>Seconds it takes to put an ammo crate down.</summary>
+    public double CrateSetUpSeconds { get; init; } = 1.6;
+
+    /// <summary>Seconds it takes to pick an ammo crate up.</summary>
+    public double CratePickUpSeconds { get; init; } = 1.6;
+
     /// <summary>How far from the mortar an ammo crate can stand to supply it, in metres.</summary>
     public double CrateRange { get; init; } = 5;
 
@@ -57,6 +63,9 @@ public record MortarSettings
 
     /// <summary>Aim on a view of the map from above. Without it there is only the range and direction on the panel.</summary>
     public bool AllowAiming { get; init; } = true;
+
+    /// <summary>Add some light to the view from above, so that players can see the ground at night.</summary>
+    public bool LightUpView { get; init; } = false;
 }
 
 public record ExplosionSettings
@@ -88,13 +97,13 @@ public record ItemSettings
     public int MortarPriceRoubles { get; init; } = 420000;
     public int RoundPriceRoubles { get; init; } = 38000;
     public double MortarWeight { get; init; } = 15;
-    public double RoundWeight { get; init; } = 5;
+    public double RoundWeight { get; init; } = 6;
 
     /// <summary>Weight of an empty crate.</summary>
-    public double CrateWeight { get; init; } = 2;
+    public double CrateWeight { get; init; } = 1;
 
     /// <summary>How much lighter rounds are while they are in a crate, in percent.</summary>
-    public double CrateWeightReduction { get; init; } = 50;
+    public double CrateWeightReduction { get; init; } = 83;
 
     /// <summary>Buy full crates and sell empty ones on the flea market.</summary>
     public bool CrateOnFleaMarket { get; init; } = true;

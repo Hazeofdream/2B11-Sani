@@ -155,6 +155,12 @@ namespace Sani.Client
         public override string PackUpText => "Picking up the crate {0:F1}";
         public override Item StandIn => SaniAssets.Crate;
         public override float WorkSeconds => HeldCrate.SetUpSeconds;
+
+        public override float GetWorkSpeed(bool isPacking)
+        {
+            MortarSettings settings = SaniSettings.Current.Mortar;
+            return WorkSeconds / (isPacking ? settings.CratePickUpSeconds : settings.CrateSetUpSeconds);
+        }
         public override (float, float, float) Stoop => (0.4f, 42f, 0f);
 
         public override (Vector3, float) GetStep(float time) => (WorkPoint, StepSeconds);

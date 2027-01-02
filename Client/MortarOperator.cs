@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BepInEx.Unity.IL2CPP.Configuration;
 using Comfort.Common;
 using EFT;
 using EFT.CameraControl;
@@ -20,8 +21,11 @@ namespace Sani.Client
     /// <summary>You, while you are on a mortar.</summary>
     internal static class MortarOperator
     {
-        private const float WalkSpeed = 2.5f;
-        private const float LoadWalkSpeed = 5f;
+        private const float FollowSpeed = 2.5f;
+
+        // You are beside the muzzle at this share of the loading.
+        private const float ThereAt = 0.55f;
+
         private const float TurnSeconds = 0.5f;
         private const float MaxDrift = 3f;
         private const float SendSeconds = 0.05f;
@@ -39,6 +43,7 @@ namespace Sani.Client
         private static float _loadedAt;
         private static float _launchedAt;
         private static Vector2 _viewBefore;
+        private static float _paceBefore;
         private static float _waitingUntil;
         private static bool _fireWhenLaid;
         private static bool _isFireHeld;
@@ -83,6 +88,8 @@ namespace Sani.Client
 
             player.MovementContext.EnableSprint(false);
             player.MovementContext.SetPoseLevel(1f);
+            _paceBefore = player.MovementContext.CharacterMovementSpeed;
+            player.MovementContext.SetCharacterMovementSpeed(player.MovementContext.MaxSpeed);
             player.SetEmptyHands(null);
         }
 
@@ -95,6 +102,7 @@ namespace Sani.Client
 
             DeployedMortar mortar = Mortar;
             Mortar = null;
+            Walker.Stop();
             SaniHud.Hide();
             AimView.Close();
 
@@ -111,6 +119,7 @@ namespace Sani.Client
 
             if (player.HealthController.IsAlive)
             {
+                player.MovementContext.SetCharacterMovementSpeed(_paceBefore);
                 player.TrySetLastEquippedWeapon();
                 player.UpdateInteractionCast();
             }
@@ -152,9 +161,6 @@ namespace Sani.Client
                 case ECommand.Escape when AimView.IsActive:
                     AimView.Close();
                     return true;
-                case ECommand.ScrollNext or ECommand.ScrollPrevious when AimView.IsActive:
-                    AimView.Zoom(command == ECommand.ScrollNext);
-                    return true;
                 case ECommand.Escape:
                 case ECommand.ShowConsole:
                     // You may let go of it in there.
@@ -195,6 +201,11 @@ namespace Sani.Client
             {
                 _isAimHeld = false;
                 AimView.Close();
+            }
+
+            if (AimView.IsActive)
+            {
+                AimView.Zoom();
             }
 
             float yaw = Mortar.Yaw;
@@ -283,15 +294,26 @@ namespace Sani.Client
         /// <summary>Walks you around with the mortar, and turns you along with it.</summary>
         private static void Stand(Player player, float turned)
         {
-            float share = GetLoadingShare();
-            Vector3 step = Mortar.GetPoint(Vector3.Lerp(Spot, LoadingRound.GetSpot(Mortar.Elevation), share)) - player.Position;
-            step.y = 0f;
-            if (step.sqrMagnitude > 0.0004f)
+            if (IsLoading)
             {
-                step = Vector3.ClampMagnitude(step, (share > 0f ? LoadWalkSpeed : WalkSpeed) * Time.deltaTime);
-                player.Push(step);
+                Walker.GoTo(player, Mortar.GetPoint(LoadingRound.GetSpot(Mortar.Elevation)),
+                    _launchedAt + SaniSettings.Current.Mortar.LoadSeconds * ThereAt);
+            }
+            else
+            {
+                Walker.GoTo(player, Mortar.GetPoint(Spot));
             }
 
+            if (!Walker.IsActive)
+            {
+                Vector3 step = Walker.GetStep(player);
+                if (step.sqrMagnitude > 0.0004f)
+                {
+                    player.Push(Vector3.ClampMagnitude(step, FollowSpeed * Time.deltaTime));
+                }
+            }
+
+            float share = GetLoadingShare();
             if (share > 0f)
             {
                 Vector2 view = LoadingRound.GetView(Mortar.Elevation, player.Position.y - Mortar.Origin.y);
@@ -310,7 +332,7 @@ namespace Sani.Client
             player.Rotation = new Vector2(rotation.x + turned, rotation.y);
         }
 
-        /// <summary>How far you are on your way from behind the mortar to the muzzle. You step back while the round slides down.</summary>
+        /// <summary>How far you have turned from where you looked to the muzzle. You turn back while the round slides down.</summary>
         private static float GetLoadingShare()
         {
             float seconds = SaniSettings.Current.Mortar.LoadSeconds;
@@ -416,6 +438,121 @@ namespace Sani.Client
         }
     }
 
+    /// <summary>Takes you somewhere close by on your own legs: the game walks as if you held the keys, this only steers.</summary>
+    internal static class Walker
+    {
+        // Closer than this is not worth a step.
+        private const float StartDistance = 0.35f;
+
+        // Here you let go of the keys: the game needs a moment to stop.
+        private const float BrakeDistance = 0.25f;
+        private const float ArrivedDistance = 0.05f;
+
+        private const float StartSeconds = 0.3f;
+        private const float Pace = 1.5f;
+        private const float MaxPushSpeed = 5f;
+        private const float Timeout = 2f;
+
+        private static Vector3 _spot;
+        private static float _startedAt;
+        private static float _dueAt;
+        private static bool _isHurried;
+        private static bool _isStuck;
+        private static float _walked;
+
+        public static bool IsActive { get; private set; }
+
+        /// <summary>Keeps you on your way to a spot that may move.</summary>
+        /// <param name="dueAt">When you have to be there. Without it you take your time.</param>
+        public static void GoTo(Player player, Vector3 spot, float? dueAt = null)
+        {
+            if (_isHurried != dueAt.HasValue)
+            {
+                Stop();
+                _isHurried = dueAt.HasValue;
+            }
+
+            _spot = spot;
+            float distance = GetStep(player).magnitude;
+            if (!IsActive)
+            {
+                _isStuck &= distance >= StartDistance;
+                if (_isStuck || distance < StartDistance)
+                {
+                    return;
+                }
+
+                IsActive = true;
+                _startedAt = Time.time;
+                _walked = 0f;
+                _dueAt = dueAt ?? Time.time + StartSeconds + distance / Pace;
+                // Or the game may remember that something was in the way.
+                player.MovementContext.ObstacleCollisionFacade.Reset();
+            }
+
+            _isStuck = Time.time > _dueAt + Timeout;
+            if (_isStuck || distance < ArrivedDistance && player.CurrentState.Name == EPlayerState.Idle)
+            {
+                IsActive = false;
+                player.MovementContext.ObstacleCollisionFacade.Reset();
+                return;
+            }
+
+            CatchUp(player, distance);
+        }
+
+        public static void Stop()
+        {
+            IsActive = false;
+            _isStuck = false;
+        }
+
+        /// <summary>Across the ground.</summary>
+        public static Vector3 GetStep(Player player)
+        {
+            Vector3 step = _spot - player.Position;
+            step.y = 0f;
+            return step;
+        }
+
+        /// <summary>Right after the game has passed on your own keys.</summary>
+        public static void PressKeys(Player player)
+        {
+            Vector3 step = GetStep(player);
+            if (step.magnitude < BrakeDistance)
+            {
+                return;
+            }
+
+            Vector3 way = Quaternion.Inverse(player.MovementContext.TransformRotation) * step.normalized;
+            player.Move(new Vector2(GetKey(way.x), GetKey(way.z)));
+        }
+
+        /// <summary>Points what the legs do at the spot, and no farther.</summary>
+        public static void Steer(Player player, ref Vector3 motion)
+        {
+            Vector3 step = GetStep(player);
+            Vector3 walk = step.normalized * Mathf.Min(new Vector2(motion.x, motion.z).magnitude, step.magnitude);
+            _walked += walk.magnitude;
+            motion = new Vector3(walk.x, motion.y, walk.z);
+        }
+
+        // The legs may be too slow, with a heavy load or a broken leg.
+        private static void CatchUp(Player player, float distance)
+        {
+            float speed = Mathf.Min(distance / Mathf.Max(_dueAt - Time.time, 0.01f), MaxPushSpeed);
+            float push = speed * Mathf.Clamp01((Time.time - _startedAt) / StartSeconds) * Time.deltaTime - _walked;
+            _walked = 0f;
+            if (push > 0f)
+            {
+                player.Push(GetStep(player).normalized * Mathf.Min(push, distance));
+            }
+        }
+
+        // A key is down or it is not.
+        private static float GetKey(float share) => Mathf.Abs(share) > 0.38f ? Mathf.Sign(share) : 0f;
+    }
+
     /// <summary>The map from above: the mouse moves the point to hit, and the barrel follows it.</summary>
     internal static class AimView
     {
@@ -424,6 +561,7 @@ namespace Sani.Client
         private const float ZoomStep = 1.2f;
         private const float FollowSpeed = 8f;
         private const float MouseScale = 0.012f;
+        private const float KeyZoomSpeed = 8f;
 
         // Metres from the middle of the screen to its top.
         private static float _size = 110f;
@@ -477,9 +615,30 @@ namespace Sani.Client
             }
         }
 
-        public static void Zoom(bool isCloser)
+        public static void Zoom()
         {
-            _size = Mathf.Clamp(isCloser ? _size / ZoomStep : _size * ZoomStep, MinSize, MaxSize);
+            float steps = GetSteps(Plugin.ZoomIn.Value) - GetSteps(Plugin.ZoomOut.Value);
+            _size = Mathf.Clamp(_size * Mathf.Pow(ZoomStep, -steps), MinSize, MaxSize);
+        }
+
+        // Not its IsPressed: that fails while you hold any other key, such as the ones that turn the mortar.
+        private static float GetSteps(KeyboardShortcut shortcut)
+        {
+            foreach (KeyCode key in shortcut.Modifiers)
+            {
+                if (!Input.GetKey(key))
+                {
+                    return 0f;
+                }
+            }
+
+            return shortcut.MainKey switch
+            {
+                KeyCode.None => 0f,
+                KeyCode.WheelUp => Mathf.Max(Input.mouseScrollDelta.y, 0f),
+                KeyCode.WheelDown => Mathf.Max(-Input.mouseScrollDelta.y, 0f),
+                KeyCode key => Input.GetKey(key) ? KeyZoomSpeed * Time.deltaTime : 0f
+            };
         }
 
         public static void MoveCursor(Vector2 look)
@@ -561,7 +720,7 @@ namespace Sani.Client
             QualitySettings.lodBias = LodBias;
             CameraManager.Instance.SetOcclusionCullingEnabled(new Il2CppSystem.Nullable<bool>(false));
             Reveal();
-            if (Plugin.LightUpView.Value)
+            if (SaniSettings.Current.Mortar.LightUpView)
             {
                 Illuminate();
             }
