@@ -29,6 +29,7 @@ namespace Sani.Client
         internal static ConfigEntry<bool> HoldToAim;
         internal static ConfigEntry<bool> TurnView;
         internal static ConfigEntry<bool> NorthUp;
+        internal static ConfigEntry<bool> LightUpView;
         internal static ConfigEntry<bool> HoldToSetUp;
         internal static ConfigEntry<bool> QueueShots;
         internal static ConfigEntry<bool> ControlHints;
@@ -60,6 +61,8 @@ namespace Sani.Client
                 "The view from above turns along with the mortar. Off: its top stays where the mortar pointed when you opened it.");
             NorthUp = Config.Bind("Aiming", "North up", false,
                 "Keeps north at the top of the view from above, whatever \"Turn with mortar\" says.");
+            LightUpView = Config.Bind("Aiming", "Light up the view", false,
+                "Adds some light to the view from above, so that you can see the ground at night. Off: it is as dark as the raid.");
             HoldToSetUp = Config.Bind("Placing", "Hold to set up", true,
                 "Hold fire while your character sets something up; letting go stops it. Off: press it once.");
             QueueShots = Config.Bind("Firing", "Queue shots", true,

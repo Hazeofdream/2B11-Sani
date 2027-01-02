@@ -51,7 +51,7 @@ With Fika, everyone in the raid needs the same version of both plugins: the host
 
 The panel shows where the barrel points: `AZ` is the azimuth in degrees, `MIL` the angle of the barrel in NATO mils (6400 to a full circle, so 45° is 800), and `RANGE` how far a round flies.
 
-In the view from above, the ring is the blast radius. It is green when a round would land there, yellow while the barrel is still turning or you are reloading, and red when something is in the way of the barrel and the server has `Mortar.SafetyChecks` on. With that off, as it is by default, the round goes off against whatever is in the way: the ring shows where. The small dot is where the barrel points right now, and your rounds in the air show the seconds until they land, or just a cross there (see **Impact marker** below). This view leaves out fog and any goggles or visor you are wearing, and lights the ground a little at night.
+In the view from above, the ring is the blast radius. It is green when a round would land there, yellow while the barrel is still turning or you are reloading, and red when something is in the way of the barrel and the server has `Mortar.SafetyChecks` on. With that off, as it is by default, the round goes off against whatever is in the way: the ring shows where. The small dot is where the barrel points right now, and your rounds in the air show the seconds until they land, or just a cross there (see **Impact marker** below). This view leaves out fog and any goggles or visor you are wearing. It is as light or dark as the raid itself, so at night you see little of the ground unless you turn on **Light up the view** below.
 
 Walls, fences and other solid cover protect whoever is behind them from the blast, as with the game's grenades.
 
@@ -128,6 +128,7 @@ The server creates this file with the defaults below the first time it starts, s
 - **Aiming > Hold to aim**: keeps the view from above open while you hold the aim key. On by default. Off: one press opens it and the next closes it. The game's own aim setting does not matter.
 - **Aiming > Turn with mortar**: that view turns along with the mortar. On by default. Off: its top stays where the mortar pointed when you opened it.
 - **Aiming > North up**: keeps north at the top of that view, whatever the setting above says. Off by default.
+- **Aiming > Light up the view**: adds some light to that view, so that you can see the ground at night. Off by default. It applies the next time you open the view.
 - **Placing > Hold to set up**: hold fire while your character sets something up; letting go stops it. On by default. Off: press fire once.
 - **Firing > Queue shots**: if you are holding fire when the reload is over, the next round goes off. Letting go before that fires nothing. On by default. Off: every round takes a new press.
 - **Interface > Control hints**: shows the keys you can use while you carry or set something up, or man a mortar, and the line about the spot under the preview. On by default. With it off, the preview still turns red where something cannot stand, and pressing **Fire** there tells you why.

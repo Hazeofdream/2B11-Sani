@@ -539,7 +539,6 @@ namespace Sani.Client
         // The game's lowest: from this high, more detail only costs frames.
         private const float LodBias = 2f;
 
-        // Shows the ground at night, and is hardly there by day.
         private const float LightIntensity = 0.3f;
         private static readonly Color LightColor = new(0.8f, 0.87f, 1f);
 
@@ -562,7 +561,11 @@ namespace Sani.Client
             QualitySettings.lodBias = LodBias;
             CameraManager.Instance.SetOcclusionCullingEnabled(new Il2CppSystem.Nullable<bool>(false));
             Reveal();
-            Illuminate();
+            if (Plugin.LightUpView.Value)
+            {
+                Illuminate();
+            }
+
             TakeOffGoggles();
             FollowWithEars(player.CameraPosition);
         }
@@ -570,7 +573,11 @@ namespace Sani.Client
         public static void Attach(Player player)
         {
             Hide();
-            Object.Destroy(_light);
+            if (_light != null)
+            {
+                Object.Destroy(_light);
+            }
+
             QualitySettings.lodBias = _lodBias;
             if (CameraManager.Exist && CameraManager.Instance.Camera != null)
             {
